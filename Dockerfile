@@ -1,15 +1,22 @@
 # Hosted demo (Hugging Face Space): Ollama + qwen3:4b + the Streamlit page in demo_app/.
 # Not needed to use DocDrift locally; see README "Setup".
-FROM ollama/ollama:0.30.10
 
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv \
+# Stage 1: take Ollama from its official image and drop the GPU libraries (several GB, unused on CPU).
+FROM ollama/ollama:0.30.10 AS ollama
+RUN find /usr/lib/ollama -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
+
+# Stage 2: clean Ubuntu (same base as the Ollama image) with only what the demo needs.
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=ollama /usr/bin/ollama /usr/bin/ollama
+COPY --from=ollama /usr/lib/ollama /usr/lib/ollama
 
 # Spaces run the container as a non-root user: keep models and Ollama's home readable/writable.
 ENV OLLAMA_MODELS=/models OLLAMA_KEEP_ALIVE=-1 OLLAMA_NOPRUNE=1 HOME=/tmp
 
 # Pull the model at build time so a cold start doesn't download 2.5 GB.
-RUN ollama serve & sleep 5 && ollama pull qwen3:4b && chmod -R a+rwX /models
+RUN ollama serve & sleep 5 && ollama pull qwen3:4b && chmod -R a+rwX /models && rm -rf /tmp/.ollama
 
 WORKDIR /app
 COPY demo_app/requirements.txt demo_app/requirements.txt
@@ -17,5 +24,4 @@ RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir -r demo_app/re
 COPY . .
 
 EXPOSE 7860
-ENTRYPOINT []
 CMD ["sh", "demo_app/start.sh"]
