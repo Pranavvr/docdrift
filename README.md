@@ -1,3 +1,13 @@
+---
+title: DocDrift
+emoji: 📄
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # DocDrift
 
 A local command-line tool that takes a code diff and a README, flags README sections the change may have made inaccurate, shows the evidence, and suggests targeted fixes for a human to review.
@@ -5,6 +15,14 @@ A local command-line tool that takes a code diff and a README, flags README sect
 **Design principle:** the LLM interprets what a change *means*; Python decides what the LLM is allowed to conclude. Every model finding passes through five guardrails (G1–G5) that check its evidence against the real inputs before anything is shown as an accepted fix. The tool never modifies input files.
 
 Full requirements: [`SPEC.md`](SPEC.md) (v1.4; changes from v1.2 are noted at the top with reasons).
+
+## Live demo
+
+**[Try it in the browser](https://huggingface.co/spaces/HF_USERNAME/docdrift)** (Hugging Face Space). It runs this same CLI behind a small web page in `demo_app/` and shows its report. Pick a sample case or paste your own diff and README.
+
+- Real-model runs use qwen3:4b on Hugging Face's free CPU and take about 1.5–3 minutes. Locally on an Apple M2 they take 20–45 s.
+- Mock runs (TC-01, TC-03, TC-05) and invalid input (TC-04) return instantly.
+- The page uses Streamlit. That dependency is for the hosted demo only; `docdrift/` and `main.py` still use the standard library only. The `Dockerfile` and the block at the top of this file configure the Space.
 
 ## Setup
 

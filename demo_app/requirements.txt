@@ -1,0 +1,2 @@
+# Hosted demo only. DocDrift itself (docdrift/, main.py) uses the standard library only.
+streamlit==1.40.2
