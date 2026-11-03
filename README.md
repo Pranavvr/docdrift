@@ -18,7 +18,7 @@ Full requirements: [`SPEC.md`](SPEC.md) (v1.4; changes from v1.2 are noted at th
 
 ## Live demo
 
-**[Try it in the browser](https://huggingface.co/spaces/HF_USERNAME/docdrift)** (Hugging Face Space). It runs this same CLI behind a small web page in `demo_app/` and shows its report. Pick a sample case or paste your own diff and README.
+**[Try it in the browser](https://huggingface.co/spaces/pranavraghavrao/docdrift)** (Hugging Face Space). It runs this same CLI behind a small web page in `demo_app/` and shows its report. Pick a sample case or paste your own diff and README.
 
 - Real-model runs use qwen3:4b on Hugging Face's free CPU and take about 1.5–3 minutes. Locally on an Apple M2 they take 20–45 s.
 - Mock runs (TC-01, TC-03, TC-05) and invalid input (TC-04) return instantly.
