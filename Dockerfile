@@ -15,8 +15,9 @@ COPY --from=ollama /usr/lib/ollama /usr/lib/ollama
 # Spaces run the container as a non-root user: keep models and Ollama's home readable/writable.
 ENV OLLAMA_MODELS=/models OLLAMA_KEEP_ALIVE=-1 OLLAMA_NOPRUNE=1 HOME=/tmp
 
-# Pull the model at build time so a cold start doesn't download 2.5 GB.
-RUN ollama serve & sleep 5 && ollama pull qwen3:4b && chmod -R a+rwX /models && rm -rf /tmp/.ollama
+# The model (2.5 GB) is pulled when the container starts (demo_app/start.sh), not here:
+# pulling it during the build ran past Hugging Face's build time limit.
+RUN mkdir -p /models && chmod a+rwX /models
 
 WORKDIR /app
 COPY demo_app/requirements.txt demo_app/requirements.txt

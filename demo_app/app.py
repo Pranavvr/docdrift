@@ -5,10 +5,12 @@ No DocDrift logic lives here; the guardrails and the decision stay in docdrift/.
 Run locally: streamlit run demo_app/app.py
 """
 
+import json
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 import streamlit as st
@@ -76,6 +78,16 @@ CSS = """
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def model_ready() -> bool:
+    """True once the container's background `ollama pull` has finished (see start.sh)."""
+    try:
+        with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=2) as resp:
+            names = {m.get("name") for m in json.loads(resp.read()).get("models", [])}
+    except OSError:
+        return False
+    return MODEL in names
 
 
 def run_cli(args: list[str], cwd: Path, status_box) -> tuple[int, str, str, float]:
@@ -159,8 +171,15 @@ if use_mock:
 elif fixture is None and source == "Sample case" and folder != "tc04":
     st.caption("No mock answer exists for this case, so only the real model is available.")
 
+waiting_for_model = not use_mock and folder != "tc04" and not model_ready()
+if waiting_for_model:
+    st.info("The model is still loading after the Space started (about 1–2 minutes). "
+            + ("Mock runs work now. " if fixture else "")
+            + "Click below to check again.")
+    st.button("Check again")
+
 st.write("")
-if st.button("Run DocDrift", type="primary", use_container_width=True):
+if st.button("Run DocDrift", type="primary", use_container_width=True, disabled=waiting_for_model):
     if not diff_text.strip() or not docs_text.strip():
         st.warning("Both the diff and the README are needed.")
         st.stop()
