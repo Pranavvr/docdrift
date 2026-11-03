@@ -118,7 +118,7 @@ with st.sidebar:
         "This page runs the **same command-line tool** as the repo, `python3 main.py`, and shows its report. "
         "Nothing here changes how DocDrift decides.\n\n"
         f"**Speed:** the real model ({MODEL}) runs on Hugging Face's free CPU, so a run takes about "
-        "**1.5–3 minutes**. On a laptop GPU (Apple M2) it takes about 20–45 seconds. "
+        "**2 minutes**. On a laptop GPU (Apple M2) it takes about 20–45 seconds. "
         "Mock runs are instant.\n\n"
         "If two people run at the same time, the second run waits for the first."
     )
@@ -160,7 +160,7 @@ else:
 
 st.write("")
 st.markdown('<p class="dd-step">Step 2 · Model</p>', unsafe_allow_html=True)
-options = [f"Real model ({MODEL}, about 1.5–3 min)"]
+options = [f"Real model ({MODEL}, about 2 min)"]
 if fixture:
     options.append("Mock model (pre-written answer, instant)")
 backend = st.radio("Model", options, horizontal=True, label_visibility="collapsed")

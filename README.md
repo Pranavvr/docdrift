@@ -20,7 +20,8 @@ Full requirements: [`SPEC.md`](SPEC.md) (v1.4; changes from v1.2 are noted at th
 
 **[Try it in the browser](https://huggingface.co/spaces/pranavraghavrao/docdrift)** (Hugging Face Space). It runs this same CLI behind a small web page in `demo_app/` and shows its report. Pick a sample case or paste your own diff and README.
 
-- Real-model runs use qwen3:4b on Hugging Face's free CPU and take about 1.5–3 minutes. Locally on an Apple M2 they take 20–45 s.
+- Real-model runs use qwen3:4b on Hugging Face's free CPU and take about 2 minutes (TC-01: 106 s). Locally on an Apple M2 they take 20–45 s.
+- The model downloads when the Space starts, so for 1–2 minutes after a restart the page shows it as loading. Mock runs work right away.
 - Mock runs (TC-01, TC-03, TC-05) and invalid input (TC-04) return instantly.
 - The page uses Streamlit. That dependency is for the hosted demo only; `docdrift/` and `main.py` still use the standard library only. The `Dockerfile` and the block at the top of this file configure the Space.
 
