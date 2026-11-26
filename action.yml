@@ -1,0 +1,67 @@
+name: DocDrift
+description: Comment on pull requests when a code change may have made the docs outdated.
+branding:
+  icon: file-text
+  color: blue
+
+inputs:
+  docs:
+    description: Space-separated docs files or globs. README.md is always checked; CHANGELOG* never.
+    default: "README.md docs/**/*.md"
+  model:
+    description: Ollama model to run on the runner.
+    default: qwen3:4b
+  github-token:
+    description: Token used to post the PR comment (needs pull-requests write).
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Get the PR diff
+      id: diff
+      shell: bash
+      run: |
+        git diff "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > "$RUNNER_TEMP/pr.diff"
+        if git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" | grep -q '\.py$'; then
+          echo "python=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "python=false" >> "$GITHUB_OUTPUT"
+          echo "No .py files changed; skipping the model."
+        fi
+
+    - name: Restore the model from cache
+      if: steps.diff.outputs.python == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.ollama/models
+        key: docdrift-ollama-${{ inputs.model }}
+
+    - name: Start Ollama and pull the model
+      if: steps.diff.outputs.python == 'true'
+      shell: bash
+      env:
+        OLLAMA_VERSION: "0.30.10"
+      run: |
+        curl -fsSL https://ollama.com/install.sh | sh
+        sudo systemctl stop ollama 2>/dev/null || true   # run our own server with a cacheable model folder
+        OLLAMA_MODELS="$HOME/.ollama/models" nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+        for i in $(seq 1 30); do curl -sf localhost:11434/api/tags >/dev/null && break; sleep 1; done
+        ollama pull "${{ inputs.model }}"
+
+    - name: Run DocDrift
+      if: steps.diff.outputs.python == 'true'
+      shell: bash
+      run: |
+        read -ra DOCS <<< "${{ inputs.docs }}"
+        python3 "${{ github.action_path }}/integration/pr_check.py" \
+          --diff "$RUNNER_TEMP/pr.diff" --docs "${DOCS[@]}" \
+          --model "${{ inputs.model }}" --out "$RUNNER_TEMP/comment.md"
+
+    - name: Post or update the PR comment
+      if: steps.diff.outputs.python == 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: python3 "${{ github.action_path }}/integration/post_comment.py" "$RUNNER_TEMP/comment.md"
