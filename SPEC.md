@@ -1,11 +1,13 @@
 # DocDrift — Specification
 
-**Version:** 1.4 (MVP)
-**Target:** Local Python CLI
+**Version:** 1.5
+**Target:** Local Python CLI, plus an optional GitHub pull-request check (§10)
 
 *1.3: section selection now uses a token budget instead of a fixed section count (Step 2), and the model's context size is set explicitly (Step 3). A fixed "top 5" dropped sections that would have fit, and Ollama's small default context silently truncates long prompts.*
 
 *1.4: G4 also rejects a suggestion identical to `doc_evidence` (a no-op fix passed every check in a gemma3:4b run of TC-07). Default model changed from `qwen3:8b` to `qwen3:4b`: the development machine has 8 GB RAM, where an 8B model doesn't run reliably, and a 4B model keeps the comparison with `gemma3:4b` like for like.*
+
+*1.5: adds an optional GitHub pull-request check (§10) that runs the unchanged CLI on a PR's diff against the README and relevant `docs/` pages and comments with verified findings. The CLI, workflow and guardrails are unchanged.*
 
 ## 1. Problem
 
@@ -171,7 +173,7 @@ Run the evaluation cases on both `qwen3:4b` and `gemma3:4b` and record both in t
 - Embeddings or vector databases
 - Full-repository analysis
 - Writing to README files or making Git commits
-- Git hooks, CI/CD, GitHub Actions
+- Git hooks and CI/CD other than the pull-request check in §10
 - Agentic or multi-agent workflows
 - Guaranteed detection of all inconsistencies
 
@@ -182,3 +184,30 @@ Run the evaluation cases on both `qwen3:4b` and `gemma3:4b` and record both in t
 3. The README covers setup, dependencies, sample commands, expected outputs, limitations, and next steps.
 
 Anything not implemented is listed in the README as deferred, never reported as complete.
+
+## 10. Pull-request check (GitHub Action)
+
+Runs DocDrift on every pull request and comments on the PR when documentation may be outdated.
+It calls the CLI (§3) once per docs file; it adds no analysis or validation logic of its own.
+
+**Inputs:** the PR's unified diff (base...head) and a list of docs files (default: `README.md` and
+`docs/**/*.md`).
+
+**Which docs files are analyzed (Python, before any model call):**
+- `README.md` is always analyzed.
+- Files named `CHANGELOG*` are never analyzed: they describe the past on purpose.
+- Any other docs file is analyzed only if it mentions, as a whole word, a name from the changed lines
+  of a `.py` file (an identifier of 4+ characters that isn't a Python keyword or builtin) or the stem
+  of a changed `.py` file. Files skipped this way are listed in the run log.
+- If the PR changes no `.py` files, no model is set up or called.
+
+**PR comment:**
+- Shows only findings with `validation_status: passed`: stale findings with evidence and suggested
+  fix, and `unsure` findings as "worth a look". Rejected findings are written to the run log, not the
+  comment.
+- One comment per PR, identified by a hidden marker and updated on each push. When nothing is found,
+  no comment is posted; if an earlier comment exists, it is updated to say nothing is affected now.
+- Model text is quoted, kept to one line, and `@` is neutralized so it can't mention users.
+- Nothing is committed or edited: suggestions only.
+
+**Exit codes:** as §3. Invalid diff → 1; model backend unavailable → 3 (the check fails visibly).
