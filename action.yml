@@ -69,3 +69,8 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
       run: python3 "${{ github.action_path }}/integration/post_comment.py" "$RUNNER_TEMP/comment.md"
+
+    - name: Show the Ollama log if the check failed
+      if: failure() && steps.diff.outputs.python == 'true'
+      shell: bash
+      run: tail -n 60 "$RUNNER_TEMP/ollama.log" || true
