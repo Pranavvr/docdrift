@@ -14,7 +14,7 @@ A local command-line tool that takes a code diff and a README, flags README sect
 
 **Design principle:** the LLM interprets what a change *means*; Python decides what the LLM is allowed to conclude. Every model finding passes through five guardrails (G1–G5) that check its evidence against the real inputs before anything is shown as an accepted fix. The tool never modifies input files.
 
-Full requirements: [`SPEC.md`](SPEC.md) (v1.4; changes from v1.2 are noted at the top with reasons).
+Full requirements: [`SPEC.md`](SPEC.md) (v1.5; changes from v1.2 are noted at the top with reasons).
 
 ## Live demo
 
@@ -51,7 +51,7 @@ No Ollama? `./demo.sh` still runs: it falls back to the labelled mock backend, a
 ```bash
 ./demo.sh                 # representative case, guardrail rejection, invalid input (~30 s)
 
-python3 -m pytest -q      # 56 deterministic tests, no model needed
+python3 -m pytest -q      # 65 deterministic tests, no model needed
 
 # Real model (default qwen3:4b)
 python3 main.py --diff samples/tc01/change.diff --docs samples/tc01/README.md
@@ -74,6 +74,40 @@ python3 main.py --diff change.diff --docs README.md
 | `--max-context` | largest context window to request (tokens) | `32768` |
 
 Exit codes: `0` report produced · `1` invalid input file (model not called) · `2` bad command-line usage · `3` model backend unavailable or unusable output.
+
+## GitHub pull-request check
+
+DocDrift can run on every pull request and comment when the change may have made the docs outdated. Add this file to your repository as `.github/workflows/docdrift.yml` (also in [`integration/example-workflow.yml`](integration/example-workflow.yml)):
+
+```yaml
+name: DocDrift
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  docdrift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed to diff the PR against its base
+      - uses: Pranavvr/docdrift@main
+        # with:
+        #   docs: "README.md docs/**/*.md"   # files or globs to check
+        #   model: qwen3:4b
+```
+
+What it does on each PR:
+- Skips the PR if no `.py` files changed (no model is set up).
+- Checks `README.md` always, and a `docs/` page only if it mentions a name from the changed code. `CHANGELOG*` files are never checked, because they describe the past on purpose.
+- Runs the same CLI once per docs file, on the GitHub runner with a local Ollama model (no API key).
+- Posts **one** comment with the findings that passed the guardrails, and updates it on later pushes. Rejected findings go to the Actions log, not the comment. If nothing is affected, it stays quiet.
+- Never edits or commits anything.
+
+Limits: a run takes a few minutes (the model is cached between runs), and pull requests from forks can't get comments because GitHub gives them a read-only token. See [SPEC §10](SPEC.md).
 
 ## How it works
 
@@ -142,14 +176,14 @@ Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` becaus
 
 ## Implemented, mocked, deferred
 
-**Implemented:** everything in SPEC v1.4. That covers diff validation, README sectioning, token-budget section selection with explicit context size, one model call with schema-forced JSON and one retry, guardrails G1–G5, Markdown/JSON reports, exit codes, 56 tests and the evaluation runner.
+**Implemented:** everything in SPEC v1.5. That covers diff validation, README sectioning, token-budget section selection with explicit context size, one model call with schema-forced JSON and one retry, guardrails G1–G5, Markdown/JSON reports, exit codes, the GitHub pull-request check, 65 tests and the evaluation runner.
 
 **Mocked:** the model, in automated tests and as a demo fallback (`--backend mock`). Mock output is always labeled `[MOCK MODEL OUTPUT]`. All sample diffs and READMEs are **synthetic**.
 
 **Deferred:**
 - TC-06 prompt improvement (see next steps)
 - READMEs too large for one call (would need several calls; the spec requires one call per run)
-- Languages other than Python, more than one docs file, writing fixes back to files, CI/git-hook integration
+- Languages other than Python, writing fixes back to files, git hooks, comments on pull requests from forks
 
 ## Limitations
 
