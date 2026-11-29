@@ -44,6 +44,9 @@ jobs:
           done
       - name: Run the evaluation
         run: python eval/run_eval.py --models ${{ inputs.models }} --runs ${{ inputs.runs }}
+      - name: Show the Ollama log
+        if: always()
+        run: tail -n 80 "$RUNNER_TEMP/ollama.log" || true
       - name: Show the results table
         if: always()
         run: cat eval/results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
