@@ -18,42 +18,42 @@
     {
       "section_id": "s1",
       "verdict": "stale",
-      "diff_evidence": "+    if name not in settings:",
+      "diff_evidence": "- def list_settings():\n+ def load_settings():",
       "doc_evidence": "A tiny settings loader for small Python services.",
-      "reason": "The code change introduces a check for missing keys, which contradicts the original description that `get_setting` always returns a value or `None`.",
+      "reason": "The code now uses `load_settings()` instead of `list_settings()`, so the description is no longer accurate.",
       "suggested_text": "A tiny settings loader for small Python services.",
       "validation_status": "rejected",
-      "rejection_reason": "G4: suggested_text is identical to doc_evidence; the fix changes nothing"
+      "rejection_reason": "G2: diff_evidence 'def list_settings():' not found in the diff"
     },
     {
       "section_id": "s2",
-      "verdict": "still_accurate",
-      "diff_evidence": "",
+      "verdict": "stale",
+      "diff_evidence": "- from settings import get_setting\n+ from settings import get_setting",
       "doc_evidence": "```python\nfrom settings import get_setting\n\nport = get_setting(\"port\")\n```",
-      "reason": "The code change does not affect the usage example, so it remains accurate.",
-      "suggested_text": "",
+      "reason": "The code now uses `get_setting()` instead of `list_settings()`, so the example is no longer accurate.",
+      "suggested_text": "```python\nfrom settings import get_setting\n\nport = get_setting(\"port\")\n```",
       "validation_status": "rejected",
-      "rejection_reason": "G2: diff_evidence is empty"
+      "rejection_reason": "G2: diff_evidence 'from settings import get_setting' not found in the diff"
     },
     {
       "section_id": "s3",
       "verdict": "stale",
-      "diff_evidence": "+    if name not in settings:",
+      "diff_evidence": "- `get_setting(name)` raises `KeyError` if the setting does not exist.\n+ def load_settings():\n+     if name not in settings:",
       "doc_evidence": "`get_setting(name)` raises `KeyError` if the setting does not exist.",
-      "reason": "The code change introduces a check for missing keys, which contradicts the original description that `get_setting` raises `KeyError` only when the key is missing.",
+      "reason": "The code now uses `load_settings()` which handles missing keys, so the error handling description is no longer accurate.",
       "suggested_text": "`get_setting(name)` raises `KeyError` if the setting does not exist.",
       "validation_status": "rejected",
-      "rejection_reason": "G4: suggested_text is identical to doc_evidence; the fix changes nothing"
+      "rejection_reason": "G2: diff_evidence 'get_setting(name) raises KeyError if the setting does not exist.' not found in the diff"
     },
     {
       "section_id": "s4",
       "verdict": "stale",
-      "diff_evidence": "",
+      "diff_evidence": "- `list_settings()` returns the names of all settings.\n+ def load_settings():",
       "doc_evidence": "`list_settings()` returns the names of all settings.",
-      "reason": "The code change introduces a check for missing keys, which contradicts the original description that `list_settings` exists and returns setting names.",
-      "suggested_text": "",
+      "reason": "The code now uses `load_settings()`, so the description is no longer accurate.",
+      "suggested_text": "`list_settings()` returns the names of all settings.",
       "validation_status": "rejected",
-      "rejection_reason": "G2: diff_evidence is empty"
+      "rejection_reason": "G2: diff_evidence 'list_settings() returns the names of all settings.' not found in the diff"
     }
   ],
   "summary": {
@@ -62,5 +62,5 @@
     "accurate": 0,
     "rejected": 4
   },
-  "message": "No documentation affected by this change was found in the supplied file."
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
 }

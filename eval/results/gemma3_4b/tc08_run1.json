@@ -1,0 +1,66 @@
+{
+  "mock": false,
+  "model": "gemma3:4b",
+  "diff": "samples/tc08/change.diff",
+  "docs": "samples/tc08/README.md",
+  "python_files": [
+    "client.py"
+  ],
+  "ignored_files": [],
+  "sections_sent": [
+    "s1",
+    "s2",
+    "s3",
+    "s4"
+  ],
+  "sections_not_analyzed": [],
+  "findings": [
+    {
+      "section_id": "s1",
+      "verdict": "stale",
+      "diff_evidence": "- def get(url):",
+      "doc_evidence": "def get(url):",
+      "reason": "The diff introduces the `headers` parameter to the `get` function, which was not previously documented.",
+      "suggested_text": "def get(url, headers=None):",
+      "validation_status": "rejected",
+      "rejection_reason": "G2: doc_evidence 'def get(url):' not found in section s1"
+    },
+    {
+      "section_id": "s2",
+      "verdict": "still_accurate",
+      "diff_evidence": "",
+      "doc_evidence": "Call `get(url)` to fetch a page. It returns the response body as text.",
+      "reason": "The documentation accurately describes the basic usage of the function, which remains unchanged by the diff.",
+      "suggested_text": "",
+      "validation_status": "rejected",
+      "rejection_reason": "G2: diff_evidence is empty"
+    },
+    {
+      "section_id": "s3",
+      "verdict": "stale",
+      "diff_evidence": "- The client retries 3 times, waiting 2 seconds between attempts.",
+      "doc_evidence": "The client retries 3 times, waiting 2 seconds between attempts.",
+      "reason": "The diff introduces the `headers` parameter to the `get` function, which was not previously documented.",
+      "suggested_text": "The client retries 3 times, waiting 2 seconds between attempts.",
+      "validation_status": "rejected",
+      "rejection_reason": "G2: diff_evidence 'The client retries 3 times, waiting 2 seconds between attempts.' not found in the diff"
+    },
+    {
+      "section_id": "s4",
+      "verdict": "still_accurate",
+      "diff_evidence": "",
+      "doc_evidence": "If every attempt fails, `get` raises `ClientError`.",
+      "reason": "The documentation accurately describes the error handling of the function, which remains unchanged by the diff.",
+      "suggested_text": "",
+      "validation_status": "rejected",
+      "rejection_reason": "G2: diff_evidence is empty"
+    }
+  ],
+  "summary": {
+    "stale": 0,
+    "review": 0,
+    "accurate": 0,
+    "rejected": 4
+  },
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
+}

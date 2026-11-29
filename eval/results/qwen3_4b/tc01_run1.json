@@ -20,7 +20,7 @@
       "verdict": "stale",
       "diff_evidence": "+    if name not in settings:\n+        return None",
       "doc_evidence": "`get_setting(name)` raises `KeyError` if the setting does not exist.",
-      "reason": "The diff shows that `get_setting` now returns `None` instead of raising `KeyError` when the setting doesn't exist.",
+      "reason": "The diff shows that `get_setting` now returns `None` for missing settings instead of raising `KeyError`.",
       "suggested_text": "`get_setting(name)` returns `None` if the setting does not exist.",
       "validation_status": "passed"
     }

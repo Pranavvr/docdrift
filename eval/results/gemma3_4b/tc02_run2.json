@@ -18,8 +18,8 @@
       "verdict": "stale",
       "diff_evidence": "-    return f\"Hello, {name}!\"",
       "doc_evidence": "    return f\"Hello, {name}!\"",
-      "reason": "The change introduces a default punctuation mark ('!') which was not present in the original documentation.",
-      "suggested_text": "    return f\"Hello, {name}{punctuation}\"",
+      "reason": "The diff changes the default punctuation used in the greeting string, so the documentation must be updated to reflect this change.",
+      "suggested_text": "-    return f\"Hello, {name}{punctuation}\"",
       "validation_status": "rejected",
       "rejection_reason": "G2: doc_evidence '    return f\"Hello, {name}!\"' not found in section s1"
     },
@@ -28,10 +28,10 @@
       "verdict": "stale",
       "diff_evidence": "+def greet(name, punctuation=\"!\"):",
       "doc_evidence": "greet` takes a name and returns a greeting string such as `Hello, Ada!`.",
-      "reason": "The change introduces the `punctuation` parameter to the `greet` function, which was not present in the original documentation.",
-      "suggested_text": "greet` takes a name and returns a greeting string such as `Hello, Ada!`.",
+      "reason": "The diff introduces the `punctuation` parameter with a default value, so the documentation must be updated to reflect this new parameter.",
+      "suggested_text": "greet` takes a name and punctuation and returns a greeting string such as `Hello, Ada!`.",
       "validation_status": "rejected",
-      "rejection_reason": "G4: suggested_text is identical to doc_evidence; the fix changes nothing"
+      "rejection_reason": "G6: the change only adds parameters with defaults (punctuation='!'); existing calls behave as before, so the docs can't have become wrong"
     }
   ],
   "summary": {
@@ -40,5 +40,5 @@
     "accurate": 0,
     "rejected": 2
   },
-  "message": "No documentation affected by this change was found in the supplied file."
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
 }

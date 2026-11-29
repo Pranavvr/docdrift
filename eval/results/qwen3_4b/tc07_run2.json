@@ -17,9 +17,9 @@
       "section_id": "s2",
       "verdict": "stale",
       "diff_evidence": "+def fetch(url, timeout=30):",
-      "doc_evidence": "Requests wait as long as the server takes to respond, so slow servers never cause an error.",
-      "reason": "The change sets a default timeout of 30 seconds, which means slow servers could cause an error if they take longer than 3. The original description implied no timeout (or infinite timeout) which would not cause errors from slow servers.",
-      "suggested_text": "Requests wait as long as the server takes to respond, but slow servers that take longer than 30 seconds may cause an error.",
+      "doc_evidence": "`fetch(url)` downloads a page and returns its text. Requests wait as long as the server takes to respond, so slow servers never cause an error.",
+      "reason": "The documentation says `fetch(url)` but the code now has a default timeout parameter that the doc doesn't mention, so someone following the doc literally would get a wrong result.",
+      "suggested_text": "`fetch(url, timeout=30)` downloads a page and returns its text. Requests wait as long as the server takes to respond, so slow servers never cause an error.",
       "validation_status": "passed"
     }
   ],

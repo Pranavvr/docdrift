@@ -16,22 +16,22 @@
     {
       "section_id": "s1",
       "verdict": "stale",
-      "diff_evidence": "-    return f\"Hello, {name}!\"",
-      "doc_evidence": "    return f\"Hello, {name}!\"",
-      "reason": "The change introduces a default punctuation mark ('!') which was not present in the original documentation.",
-      "suggested_text": "    return f\"Hello, {name}{punctuation}\"",
+      "diff_evidence": "-def greet(name):\n    \"\"\"Return a greeting for name.\"\"\"\n    return f\"Hello, {name}!\"",
+      "doc_evidence": "Friendly greetings for command-line tools.",
+      "reason": "The documentation now specifies that the function takes an optional `punctuation` argument with a default value of '!', which contradicts the original description.",
+      "suggested_text": "Friendly greetings for command-line tools.  The function now accepts an optional punctuation mark.",
       "validation_status": "rejected",
-      "rejection_reason": "G2: doc_evidence '    return f\"Hello, {name}!\"' not found in section s1"
+      "rejection_reason": "G6: the change only adds parameters with defaults (punctuation='!'); existing calls behave as before, so the docs can't have become wrong"
     },
     {
       "section_id": "s2",
       "verdict": "stale",
-      "diff_evidence": "+def greet(name, punctuation=\"!\"):",
-      "doc_evidence": "greet` takes a name and returns a greeting string such as `Hello, Ada!`. ",
-      "reason": "The change introduces the `punctuation` parameter to the `greet` function, which was not present in the original documentation.",
-      "suggested_text": "greet` takes a name and returns a greeting string such as `Hello, Ada!`.",
+      "diff_evidence": "from greeting import greet\n\ngreet(\"Ada\")  # 'Hello, Ada!'",
+      "doc_evidence": "greet` takes a name and returns a greeting string such as `Hello, Ada!`.",
+      "reason": "The documentation now reflects the addition of the `punctuation` parameter to the `greet` function, so the example usage is no longer accurate.",
+      "suggested_text": "greet` takes a name and returns a greeting string such as `Hello, {name}{punctuation}`.",
       "validation_status": "rejected",
-      "rejection_reason": "G4: suggested_text is identical to doc_evidence; the fix changes nothing"
+      "rejection_reason": "G2: diff_evidence 'from greeting import greet' not found in the diff"
     }
   ],
   "summary": {
@@ -40,5 +40,5 @@
     "accurate": 0,
     "rejected": 2
   },
-  "message": "No documentation affected by this change was found in the supplied file."
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
 }

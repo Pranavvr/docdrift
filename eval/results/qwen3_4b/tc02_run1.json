@@ -16,12 +16,12 @@
     {
       "section_id": "s2",
       "verdict": "stale",
-      "diff_evidence": "+    return f\"Hello, {name}{punctuation}\"",
+      "diff_evidence": "+def greet(name, punctuation=\"!\"):",
       "doc_evidence": "`greet` takes a name and returns a greeting string such as `Hello, Ada!`.",
-      "reason": "The diff shows that `greet` now takes an optional `punctuation` parameter with a default value of `!`, so the example and description in the README are outdated.",
-      "suggested_text": "`greet` takes a name and an optional `p`unctuation` parameter (defaulting to `!`) and returns a greeting string such as `Hello, Ada!`.",
+      "reason": "The doc says the greeting ends with '!', but the code now allows a custom punctuation parameter.",
+      "suggested_text": "`greet` takes a name and a punctuation (defaulting to '!') and returns a greeting string such as `Hello, Ada!`.",
       "validation_status": "rejected",
-      "rejection_reason": "G5: ') and returns a greeting string such as' in suggested_text is not in doc_evidence or any added diff line"
+      "rejection_reason": "G6: the change only adds parameters with defaults (punctuation='!'); existing calls behave as before, so the docs can't have become wrong"
     }
   ],
   "summary": {
@@ -30,5 +30,5 @@
     "accurate": 0,
     "rejected": 1
   },
-  "message": "No documentation affected by this change was found in the supplied file."
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
 }

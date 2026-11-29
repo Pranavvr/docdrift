@@ -1,0 +1,34 @@
+{
+  "mock": false,
+  "model": "qwen3:4b",
+  "diff": "samples/tc08/change.diff",
+  "docs": "samples/tc08/README.md",
+  "python_files": [
+    "client.py"
+  ],
+  "ignored_files": [],
+  "sections_sent": [
+    "s1",
+    "s2",
+    "s3",
+    "s4"
+  ],
+  "sections_not_analyzed": [],
+  "findings": [
+    {
+      "section_id": "s2",
+      "verdict": "still_accurate",
+      "diff_evidence": "+def get(url, headers=None):",
+      "doc_evidence": "Call `get(url)` to fetch a page. It returns the response body as text.",
+      "reason": "The documentation still accurately describes the function's purpose and return value, even though the function now has an optional `headers` parameter.",
+      "validation_status": "not_applicable"
+    }
+  ],
+  "summary": {
+    "stale": 0,
+    "review": 0,
+    "accurate": 1,
+    "rejected": 0
+  },
+  "message": "No documentation affected by this change was found in the supplied file."
+}

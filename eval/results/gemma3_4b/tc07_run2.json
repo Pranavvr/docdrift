@@ -17,26 +17,28 @@
       "section_id": "s1",
       "verdict": "stale",
       "diff_evidence": "- timeout=None",
-      "doc_evidence": "Requests wait as long as the server takes to respond, so slow servers never cause an error.",
-      "reason": "The change modifies the default `timeout` value from None to 30 seconds, which contradicts the statement that requests wait indefinitely for slow servers.",
-      "suggested_text": "Requests wait as long as the server takes to respond, so slow servers never cause an error.",
+      "doc_evidence": "Download web pages from scripts.",
+      "reason": "The diff changes the default `timeout` value to 30, so the documentation stating that `timeout` can be set to `None` is now inaccurate.",
+      "suggested_text": "Download web pages from scripts.",
       "validation_status": "rejected",
-      "rejection_reason": "G2: doc_evidence 'Requests wait as long as the server takes to respond, so slow servers never cause an error.' not found in section s1"
+      "rejection_reason": "G4: suggested_text is identical to doc_evidence; the fix changes nothing"
     },
     {
       "section_id": "s2",
-      "verdict": "still_accurate",
-      "diff_evidence": "+ timeout=30",
+      "verdict": "stale",
+      "diff_evidence": "- so slow servers never cause an error.",
       "doc_evidence": "`fetch(url)` downloads a page and returns its text. Requests wait as long as the server takes to respond, so slow servers never cause an error.",
-      "reason": "The change updates the default timeout value but does not affect the core functionality described in the section.",
-      "validation_status": "not_applicable"
+      "reason": "The diff changes the default `timeout` value to 30, which means that requests will timeout if the server takes longer than 30 seconds to respond, contradicting the original statement about slow servers not causing errors.",
+      "suggested_text": "`fetch(url)` downloads a page and returns its text. Requests wait as long as the server takes to respond, so slow servers may cause an error.",
+      "validation_status": "rejected",
+      "rejection_reason": "G2: diff_evidence 'so slow servers never cause an error.' not found in the diff"
     }
   ],
   "summary": {
     "stale": 0,
     "review": 0,
-    "accurate": 1,
-    "rejected": 1
+    "accurate": 0,
+    "rejected": 2
   },
-  "message": "No documentation affected by this change was found in the supplied file."
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
 }

@@ -106,7 +106,7 @@ jobs:
 
 **See it on real pull requests** in [`docdrift-demo`](https://github.com/Pranavvr/docdrift-demo/pulls), a small HTTP client:
 - [PR #1](https://github.com/Pranavvr/docdrift-demo/pull/1) raises the retry count from 3 to 5. DocDrift flags the README and `docs/configuration.md`, which still say 3, and suggests the fix for each.
-- [PR #2](https://github.com/Pranavvr/docdrift-demo/pull/2) adds an optional `headers` argument. The docs don't mention it but aren't wrong, so DocDrift stays quiet. (An earlier version flagged it; that false alarm is now test case TC-08.)
+- [PR #2](https://github.com/Pranavvr/docdrift-demo/pull/2) adds an optional `headers` argument. The docs don't mention it but aren't wrong. An earlier version flagged it anyway; that false alarm became test case TC-08 and guardrail G6, and the comment now reads "no documentation affected now".
 - [PR #3](https://github.com/Pranavvr/docdrift-demo/pull/3) only edits docs. No `.py` file changed, so the model isn't run.
 
 What it does on each PR:
@@ -166,24 +166,25 @@ Example (TC-01, abbreviated):
 
 ## Evaluation results (real models)
 
-TC-01, 02, 06 and 07 were run 3× on each model, on an Apple M2 with 8 GB RAM, using `python3 eval/run_eval.py`. Every raw report is in `eval/results/`, and the per-run table is in [`eval/results/summary.md`](eval/results/summary.md).
+TC-01, 02, 06, 07 and 08 were run 3× on each model by the [Eval workflow](.github/workflows/eval.yml) on a standard GitHub Actions runner (4 CPUs, no GPU), with SPEC v1.7. Anyone can rerun it from the Actions tab. Every raw report is in `eval/results/`, and the per-run table is in [`eval/results/summary.md`](eval/results/summary.md).
 
 Each run is graded twice: is the **model's verdict** right (before guardrails), and is the **tool's outcome** right (what the user sees after guardrails)?
 
 | Case | qwen3:4b model / tool | gemma3:4b model / tool |
 |---|---|---|
-| TC-01 stale | 3/3 · 3/3 | 2/3 · 0/3 (1 timeout) |
+| TC-01 stale | 3/3 · 3/3 | 3/3 · 0/3 |
 | TC-02 still accurate | 0/3 · 3/3 | 0/3 · 3/3 |
 | TC-06 unsure | 0/3 · 0/3 | 0/3 · 0/3 |
-| TC-07 stale, no name match | 3/3 · 3/3 | 0/3 · 0/3 |
-| **Total** | **6/12 · 9/12** | **2/12 · 3/12** |
+| TC-07 stale, no name match | 3/3 · 3/3 | 3/3 · 0/3 |
+| TC-08 still accurate (real PR) | 1/3 · 3/3 | 3/3 · 3/3 |
+| **Total** | **7/15 · 12/15** | **9/15 · 6/15** |
 
 What this shows:
-- **qwen3:4b is the better choice,** and that's why it's the default. It solved the hard no-shared-words case (TC-07) every time, in about 20–45 s per run.
-- **Guardrails add real value.** On TC-02 both models wrongly called the README stale in all 6 runs, and every one of those fixes was rejected. gemma3:4b produced mostly unsupported output (no-op fixes, empty evidence, wrong sections), and the guardrails rejected nearly all of it. A weak model ends up unhelpful rather than misleading.
-- **Main weakness: overconfidence on ambiguous changes (TC-06).** qwen3:4b confidently suggests "logs at `WARNING`". The evidence is real and `WARNING` is in the diff, so every guardrail passes, but an environment variable may override the default. Guardrails check evidence, not judgement.
+- **qwen3:4b is the better choice,** and that's why it's the default. Its verdicts are slightly less often right than gemma3's, but its evidence and fixes check out, so what users see is right 12 times out of 15. Runs take 20–40 s.
+- **The guardrails turn a wrong model into a right tool.** On TC-02 and TC-08 qwen3 called correct docs "stale" in 5 of 6 runs; G6 rejected every one, so no false alarm reached the user. gemma3 often reaches the right verdict but quotes the README as if it were the diff, or suggests a "fix" identical to the original; G2 and G4 reject those. A weak model ends up unhelpful rather than misleading.
+- **Main weakness: overconfidence on ambiguous changes (TC-06).** Both models confidently say the docs should read "logs at `WARNING`". The evidence is real and `WARNING` is in the diff, so every guardrail passes, but an environment variable may override the default. Guardrails check evidence, not judgement.
 
-Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` because an 8B model doesn't run reliably in 8 GB RAM, and a 4B model keeps the comparison with `gemma3:4b` like for like. qwen3's hidden "thinking" step made runs take about 5 minutes, so it's turned off for models that report the capability.
+Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` because an 8B model doesn't run reliably in 8 GB RAM, and a 4B model keeps the comparison with `gemma3:4b` like for like. qwen3's hidden "thinking" step made runs take about 5 minutes, so it's turned off for models that report the capability. On an Apple M2 with 8 GB RAM, qwen3:4b runs take 20–45 s, about the same as on the GitHub runner.
 
 ## Implemented, mocked, deferred
 

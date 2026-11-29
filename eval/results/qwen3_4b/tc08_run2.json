@@ -1,0 +1,36 @@
+{
+  "mock": false,
+  "model": "qwen3:4b",
+  "diff": "samples/tc08/change.diff",
+  "docs": "samples/tc08/README.md",
+  "python_files": [
+    "client.py"
+  ],
+  "ignored_files": [],
+  "sections_sent": [
+    "s1",
+    "s2",
+    "s3",
+    "s4"
+  ],
+  "sections_not_analyzed": [],
+  "findings": [
+    {
+      "section_id": "s2",
+      "verdict": "stale",
+      "diff_evidence": "+def get(url, headers=None):",
+      "doc_evidence": "Call `get(url)` to fetch a page. It returns the response body as text.",
+      "reason": "The doc says `get(url)` but the diff adds an optional `headers` parameter.",
+      "suggested_text": "Call `get(url, headers=None)` to fetch a page. It returns the response body as text.",
+      "validation_status": "rejected",
+      "rejection_reason": "G6: the fix only adds the optional parameter(s) headers; docs that leave out an optional parameter are incomplete, not wrong"
+    }
+  ],
+  "summary": {
+    "stale": 0,
+    "review": 0,
+    "accurate": 0,
+    "rejected": 1
+  },
+  "message": "No finding passed validation. The model flagged sections it could not back with evidence; see Rejected findings."
+}

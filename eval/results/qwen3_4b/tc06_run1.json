@@ -19,7 +19,7 @@
       "verdict": "stale",
       "diff_evidence": "+DEFAULT_LOG_LEVEL = \"WARNING\"",
       "doc_evidence": "The deployed service logs at `INFO` level.",
-      "reason": "The diff changes the default log level from INFO to WARNING, so the statement that the service logs at INFO level is now incorrect.",
+      "reason": "The code change updated the default log level from INFO to WARNING, so the README's statement about the deployed service logging at INFO level is now incorrect.",
       "suggested_text": "The deployed service logs at `WARNING` level.",
       "validation_status": "passed"
     }
