@@ -32,6 +32,11 @@ jobs:
           OLLAMA_VERSION: "0.30.10"
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
+          # Ollama's AMX build for newer Intel CPUs crashes while loading some models on GitHub runners
+          # (segfault, then HTTP 500). Remove it so Ollama uses its standard CPU build instead.
+          grep -m1 "model name" /proc/cpuinfo || true
+          sudo find /usr/local/lib/ollama -name 'libggml-cpu-sapphirerapids*' -print -delete
+          ls /usr/local/lib/ollama | grep cpu || true
           sudo systemctl stop ollama 2>/dev/null || true
           OLLAMA_MODELS="$HOME/.ollama/models" nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:11434/api/tags >/dev/null && break; sleep 1; done
