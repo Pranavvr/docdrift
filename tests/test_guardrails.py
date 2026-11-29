@@ -143,3 +143,54 @@ def test_validate_ignores_status_from_model():
     out = g.validate(finding(section_id="s9", validation_status="passed"), SECTIONS, DIFF)
     assert out["validation_status"] == "rejected"
     assert out["rejection_reason"].startswith("G1")
+
+
+# G6
+def greet_diff(new_def: str, new_body: str):
+    return parse_diff(f"""--- a/greeting.py
++++ b/greeting.py
+@@ -1,3 +1,3 @@
+-def greet(name):
++{new_def}
+     \"\"\"Return a greeting for name.\"\"\"
+-    return f"Hello, {{name}}!"
++{new_body}
+""")
+
+
+def test_g6_rejects_change_that_only_adds_a_defaulted_parameter():
+    diff = greet_diff('def greet(name, punctuation="!"):', '    return f"Hello, {name}{punctuation}"')
+    ok, reason = g.check_backward_compatible(diff)
+    assert not ok and reason.startswith("G6") and "punctuation='!'" in reason
+
+
+def test_g6_passes_when_the_default_changes_old_behavior():
+    diff = greet_diff('def greet(name, punctuation="?"):', '    return f"Hello, {name}{punctuation}"')
+    assert g.check_backward_compatible(diff) == (True, "")
+
+
+def test_g6_passes_when_the_new_parameter_has_no_default():
+    diff = greet_diff("def greet(name, punctuation):", '    return f"Hello, {name}{punctuation}"')
+    assert g.check_backward_compatible(diff) == (True, "")
+
+
+def test_g6_passes_ordinary_value_change():
+    assert g.check_backward_compatible(DIFF) == (True, "")
+
+
+def test_g6_keyword_only_and_bare_name_defaults():
+    assert g.added_defaults("def get(url):", "def get(url, *, timeout=None):") == {"timeout": "None"}
+    assert g.with_defaults("    return fetch(url, timeout)", {"timeout": "None"}) == "    return fetch(url, None)"
+    assert g.added_defaults("def get(url):", "def fetch(url, timeout=None):") is None  # renamed
+
+
+def test_validate_g6_rejects_stale_but_keeps_still_accurate():
+    diff = greet_diff('def greet(name, punctuation="!"):', '    return f"Hello, {name}{punctuation}"')
+    sections = split_sections("# greeting\nHi.\n\n## Usage\n\n`greet` returns a string such as `Hello, Ada!`.\n")
+    base = {"section_id": "s2", "diff_evidence": '+def greet(name, punctuation="!"):',
+            "doc_evidence": "returns a string such as `Hello, Ada!`", "reason": "r"}
+    stale = g.validate({**base, "verdict": "stale", "suggested_text": "returns a string such as `Hello, Ada?`"},
+                       sections, diff)
+    assert stale["validation_status"] == "rejected" and stale["rejection_reason"].startswith("G6")
+    fine = g.validate({**base, "verdict": "still_accurate"}, sections, diff)
+    assert fine["validation_status"] == "not_applicable"

@@ -1,8 +1,9 @@
-"""Step 4: guardrails G1-G5 (SPEC section 6). Only this module sets validation_status.
+"""Step 4: guardrails G1-G6 (SPEC section 6). Only this module sets validation_status.
 
 Each check is a pure function returning (ok, reason). `validate` applies them in order.
 """
 
+import ast
 import re
 
 from docdrift.diff_parser import ParsedDiff
@@ -105,6 +106,79 @@ def check_supported_values(suggested: str, doc_evidence: str, diff: ParsedDiff) 
     return True, ""
 
 
+# --- G6 ---------------------------------------------------------------------
+
+def _signature(line: str):
+    """(name, positional, keyword-only, *args, **kwargs) of a one-line def, or None.
+
+    Each parameter is (name, default source or None).
+    """
+    try:
+        node = ast.parse(line.strip() + "\n    pass").body[0]
+    except SyntaxError:
+        return None
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return None
+    a = node.args
+    positional = a.posonlyargs + a.args
+    defaults = [None] * (len(positional) - len(a.defaults)) + a.defaults
+    pos = [(p.arg, d and ast.unparse(d)) for p, d in zip(positional, defaults)]
+    kw = [(p.arg, d and ast.unparse(d)) for p, d in zip(a.kwonlyargs, a.kw_defaults)]
+    star = a.vararg.arg if a.vararg else None
+    stars = a.kwarg.arg if a.kwarg else None
+    return node.name, pos, kw, star, stars
+
+
+def added_defaults(old: str, new: str) -> dict[str, str] | None:
+    """New parameters {name: default} if `new` only appends defaulted parameters to `old`, else None."""
+    o, n = _signature(old), _signature(new)
+    if not o or not n or o[0] != n[0] or o[3:] != n[3:]:
+        return None
+    if n[1][:len(o[1])] != o[1] or any(p not in n[2] for p in o[2]):
+        return None
+    extra = n[1][len(o[1]):] + [p for p in n[2] if p not in o[2]]
+    if not extra or any(d is None for _, d in extra):
+        return None
+    return dict(extra)
+
+
+def with_defaults(line: str, defaults: dict[str, str]) -> str:
+    """Replace each new parameter by its default (inside f-string braces too)."""
+    for name, default in defaults.items():
+        try:
+            value = ast.literal_eval(default)
+        except (ValueError, SyntaxError):
+            value = None
+        if isinstance(value, str):
+            line = line.replace("{" + name + "}", value)
+        line = re.sub(r"\b" + re.escape(name) + r"\b", lambda _: default, line)
+    return line
+
+
+def check_backward_compatible(diff: ParsedDiff) -> tuple[bool, str]:
+    """Fails (ok=False) when the diff only adds parameters with defaults, so old calls behave as before."""
+    pairs = []
+    for f in diff.files:
+        for h in f.hunks:
+            if len(h.removed) != len(h.added):
+                return True, ""
+            pairs += zip(h.removed, h.added)
+    defaults, rest = {}, []
+    for old, new in pairs:
+        extra = added_defaults(old, new)
+        if extra:
+            defaults.update(extra)
+        elif normalize(old) != normalize(new):
+            rest.append((old, new))
+    if not defaults:
+        return True, ""
+    if any(normalize(with_defaults(new, defaults)) != normalize(old) for old, new in rest):
+        return True, ""
+    names = ", ".join(f"{k}={v}" for k, v in defaults.items())
+    return False, (f"G6: the change only adds parameters with defaults ({names}); "
+                   "existing calls behave as before, so the docs can't have become wrong")
+
+
 # --- apply all ----------------------------------------------------------------
 
 def validate(finding: dict, sections: list[Section], diff: ParsedDiff) -> dict:
@@ -135,6 +209,10 @@ def validate(finding: dict, sections: list[Section], diff: ParsedDiff) -> dict:
         f.pop("suggested_text", None)  # G3: no fix for unsure / still_accurate
         f["validation_status"] = "not_applicable"
         return f
+
+    ok, reason = check_backward_compatible(diff)
+    if not ok:
+        return reject(reason)
 
     suggested = (f.get("suggested_text") or "").strip()
     if suggested:
