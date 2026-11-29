@@ -1,10 +1,11 @@
 """Run the real-model evaluation cases (SPEC section 7) and summarize the results.
 
-Usage: python3 eval/run_eval.py [--models qwen3:4b gemma3:4b] [--runs 3]
+Usage: python3 eval/run_eval.py [--models qwen3:4b gemma3:4b] [--runs 3] [--cases tc01 tc08]
 
 Raw JSON reports go to eval/results/<model>/<case>_run<N>.json (timing and exit code in
 <case>_run<N>.meta.json); the summary table is printed and written to eval/results/summary.md.
---regrade rebuilds the table from saved results without calling the model. The auto-grade below applies the expected outcome from
+--regrade rebuilds the table from saved results without calling the model; --cases runs only some
+cases (the table still lists every case, from saved results). The auto-grade below applies the expected outcome from
 the spec mechanically; raw outputs are kept so every grade can be checked by hand.
 """
 
@@ -63,6 +64,7 @@ def main() -> int:
     ap.add_argument("--models", nargs="+", default=["qwen3:4b", "gemma3:4b"])
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--regrade", action="store_true", help="re-grade saved results without calling the model")
+    ap.add_argument("--cases", nargs="+", choices=list(CASES), help="only run these cases (others are re-graded)")
     args = ap.parse_args()
 
     rows = ["| Model | Case | Expected | Run | Model verdict correct | Tool outcome correct "
@@ -75,7 +77,7 @@ def main() -> int:
             for run in range(1, args.runs + 1):
                 report_path = out_dir / f"{case}_run{run}.json"
                 meta_path = out_dir / f"{case}_run{run}.meta.json"
-                if not args.regrade:
+                if not args.regrade and (not args.cases or case in args.cases):
                     start = time.time()
                     r = subprocess.run(
                         [sys.executable, "main.py", "--diff", f"samples/{case}/change.diff",
