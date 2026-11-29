@@ -194,3 +194,33 @@ def test_validate_g6_rejects_stale_but_keeps_still_accurate():
     assert stale["validation_status"] == "rejected" and stale["rejection_reason"].startswith("G6")
     fine = g.validate({**base, "verdict": "still_accurate"}, sections, diff)
     assert fine["validation_status"] == "not_applicable"
+
+
+HEADERS_DIFF = parse_diff("""--- a/client.py
++++ b/client.py
+@@ -1,3 +1,4 @@
+-def get(url):
++def get(url, headers=None):
+     for attempt in range(MAX_RETRIES):
+-        with urllib.request.urlopen(url) as resp:
++        req = urllib.request.Request(url, headers=headers or {})
++        with urllib.request.urlopen(req) as resp:
+""")
+
+
+def test_g6_rejects_fix_that_only_adds_an_optional_parameter():
+    ok, reason = g.check_not_only_optional("Call `get(url, headers=None)` to fetch a page.",
+                                           "Call `get(url)` to fetch a page.", HEADERS_DIFF)
+    assert not ok and reason.startswith("G6") and "headers" in reason
+    assert not g.check_not_only_optional("Call `get(url, headers)`.", "Call `get(url)`.", HEADERS_DIFF)[0]
+
+
+def test_g6_passes_fix_that_also_changes_something_else():
+    ok, _ = g.check_not_only_optional("Call `get(url, headers=None)` to fetch bytes.",
+                                      "Call `get(url)` to fetch a page.", HEADERS_DIFF)
+    assert ok
+
+
+def test_g6_passes_when_no_optional_parameter_was_added():
+    assert g.check_not_only_optional("The client retries 5 times", "The client retries 3 times", DIFF) == (True, "")
+    assert g.new_optional_params(HEADERS_DIFF) == {"headers": "None"}

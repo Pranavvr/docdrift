@@ -179,6 +179,30 @@ def check_backward_compatible(diff: ParsedDiff) -> tuple[bool, str]:
                    "existing calls behave as before, so the docs can't have become wrong")
 
 
+def new_optional_params(diff: ParsedDiff) -> dict[str, str]:
+    """Parameters with defaults that the diff adds to an existing one-line def, matched by function name."""
+    removed = {s[0]: l for l in (x for f in diff.files for h in f.hunks for x in h.removed)
+               if (s := _signature(l))}
+    params = {}
+    for line in (x for f in diff.files for h in f.hunks for x in h.added):
+        sig = _signature(line)
+        if sig and sig[0] in removed:
+            params.update(added_defaults(removed[sig[0]], line) or {})
+    return params
+
+
+def check_not_only_optional(suggested: str, evidence: str, diff: ParsedDiff) -> tuple[bool, str]:
+    """Fails when the fix differs from the docs only by mentioning newly added optional parameters."""
+    params = new_optional_params(diff)
+    text = suggested
+    for name in params:
+        text = re.sub(r",\s*" + re.escape(name) + r"\b(\s*=\s*[^,)]*)?", "", text)
+    if params and normalize(text) == normalize(evidence):
+        return False, (f"G6: the fix only adds the optional parameter(s) {', '.join(params)}; "
+                       "docs that leave out an optional parameter are incomplete, not wrong")
+    return True, ""
+
+
 # --- apply all ----------------------------------------------------------------
 
 def validate(finding: dict, sections: list[Section], diff: ParsedDiff) -> dict:
@@ -217,6 +241,7 @@ def validate(finding: dict, sections: list[Section], diff: ParsedDiff) -> dict:
     suggested = (f.get("suggested_text") or "").strip()
     if suggested:
         for ok, reason in (
+            check_not_only_optional(suggested, f["doc_evidence"], diff),
             check_contained_edit(f["doc_evidence"], suggested, section),
             check_supported_values(suggested, f["doc_evidence"], diff),
         ):

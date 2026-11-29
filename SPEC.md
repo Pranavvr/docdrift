@@ -11,7 +11,7 @@
 
 *1.6: `stale` now means the docs contradict the code (someone following them exactly would get a wrong result). Docs that are merely incomplete, such as not mentioning a new optional parameter, are `still_accurate`. A PR-check run flagged exactly that case, and it is the TC-02 failure mode; the guardrails can't catch it because the evidence is real.*
 
-*1.7: adds G6, which rejects `stale` findings when the diff provably keeps old calls working (TC-02: both models called it stale in every run despite the 1.6 prompt). Adds TC-08, the false alarm from a real PR-check run. The PR check now warms its model cache from the default branch, and its comment shows only verified `stale` findings: in a real run an `unsure` finding was noise (the model called the section unrelated and flagged it anyway), so `unsure` findings go to the run log.*
+*1.7: adds G6, which rejects `stale` findings when the diff provably keeps old calls working (TC-02: both models called it stale in every run despite the 1.6 prompt). Adds TC-08, the false alarm from a real PR-check run (qwen3:4b still flagged it in 3 of 3 eval runs after the 1.6 prompt, so G6 also rejects a fix that only adds a new optional parameter). The PR check now warms its model cache from the default branch, and its comment shows only verified `stale` findings: in a real run an `unsure` finding was noise (the model called the section unrelated and flagged it anyway), so `unsure` findings go to the run log.*
 
 ## 1. Problem
 
@@ -143,8 +143,13 @@ Python adds:
 **G5 — No unsupported values.** Any number or identifier in `suggested_text` that isn't in `doc_evidence` must appear in an added (`+`) line of the diff. Identifiers are tokens in backticks, snake_case, or CamelCase. Otherwise reject the suggestion.
 *Example:* the diff adds `MAX_RETRIES = 5`; "retries 5 times" passes, "retries 10 times" is rejected.
 
-**G6 — Backward-compatible change.** If the diff only adds parameters with default values, existing calls behave exactly as before, so no documented behavior can have become wrong: reject any `stale` finding. "Only adds" is checked line by line: within each hunk the removed and added lines pair up one to one, in order, and each pair is either a one-line `def` whose new version appends parameters that all have defaults, or a line that becomes identical to the removed line once those parameters are replaced by their defaults. Anything else (extra or missing lines, multi-line signatures, a default that changes old behavior) means G6 doesn't apply and the finding is left to the other checks.
+**G6 — Optional additions aren't contradictions.** Two checks, both on `stale` findings.
+
+*(a) Backward-compatible diff.* If the diff only adds parameters with default values, existing calls behave exactly as before, so no documented behavior can have become wrong: reject any `stale` finding. "Only adds" is checked line by line: within each hunk the removed and added lines pair up one to one, in order, and each pair is either a one-line `def` whose new version appends parameters that all have defaults, or a line that becomes identical to the removed line once those parameters are replaced by their defaults. Anything else (extra or missing lines, multi-line signatures, a default that changes old behavior) means G6 doesn't apply and the finding is left to the other checks.
 *Example (TC-02):* `def greet(name)` → `def greet(name, punctuation="!")` and `f"Hello, {name}!"` → `f"Hello, {name}{punctuation}"`. With the default, the new line equals the old one, so a `stale` finding is rejected.
+
+*(b) Fix that only adds an optional parameter.* If removing the diff's newly added defaulted parameters (`, name` or `, name=value`) from `suggested_text` leaves exactly `doc_evidence`, the fix only completes the docs; it doesn't correct a contradiction. Reject the finding.
+*Example (TC-08):* the diff changes `def get(url):` to `def get(url, headers=None):`; "Call `get(url)`" → "Call `get(url, headers=None)`" is rejected.
 
 A passing check confirms the evidence exists, not that the suggestion is semantically correct. Final judgment stays with a human.
 

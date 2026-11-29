@@ -53,7 +53,7 @@ No Ollama? `./demo.sh` still runs: it falls back to the labelled mock backend, a
 ```bash
 ./demo.sh                 # representative case, guardrail rejection, invalid input (~30 s)
 
-python3 -m pytest -q      # 73 deterministic tests, no model needed
+python3 -m pytest -q      # 76 deterministic tests, no model needed
 
 # Real model (default qwen3:4b)
 python3 main.py --diff samples/tc01/change.diff --docs samples/tc01/README.md
@@ -134,7 +134,7 @@ README.md ──► sections ─────┘   (schema-forced JSON,          
 | **G3** Fixed verdicts | its verdict isn't `stale` / `still_accurate` / `unsure`; `unsure` never carries a fix |
 | **G4** Contained edits | the quoted README text isn't unique in its section, or the fix is identical to it |
 | **G5** No unsupported values | the fix introduces a number or identifier that isn't in the original text or an added diff line |
-| **G6** Backward-compatible change | it says "stale", but the diff only adds parameters with defaults, so every existing call behaves as before |
+| **G6** Optional additions | it says "stale", but the diff only adds parameters with defaults (every existing call behaves as before), or its fix only adds a new optional parameter to the docs (incomplete, not wrong) |
 
 Passing the guardrails confirms the evidence exists, not that the fix is right. A human makes the final call.
 
@@ -187,7 +187,7 @@ Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` becaus
 
 ## Implemented, mocked, deferred
 
-**Implemented:** everything in SPEC v1.7. That covers diff validation, README sectioning, token-budget section selection with explicit context size, one model call with schema-forced JSON and one retry, guardrails G1–G6, Markdown/JSON reports, exit codes, the GitHub pull-request check, 73 tests run in CI on every push, and the evaluation runner.
+**Implemented:** everything in SPEC v1.7. That covers diff validation, README sectioning, token-budget section selection with explicit context size, one model call with schema-forced JSON and one retry, guardrails G1–G6, Markdown/JSON reports, exit codes, the GitHub pull-request check, 76 tests run in CI on every push, and the evaluation runner.
 
 **Mocked:** the model, in automated tests and as a demo fallback (`--backend mock`). Mock output is always labeled `[MOCK MODEL OUTPUT]`. All sample diffs and READMEs are **synthetic**.
 
@@ -200,7 +200,7 @@ Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` becaus
 
 - **Guardrails verify evidence, not meaning.** A fix can pass every check and still be wrong (TC-06).
 - **Token counts are estimated** (characters ÷ 3), not measured with the model's tokenizer. Only READMEs too large for one call fall back to keyword ranking, which can miss sections that describe behavior in different words. Those are listed as "not analyzed", not skipped silently.
-- **G6 is deliberately narrow.** It only recognizes a diff that does nothing but add parameters with defaults. Any other change in the same diff (a new line, an edited docstring) turns it off, and the model's judgment stands. It also can't tell when docs list a function's exact parameters ("takes exactly one argument"); there, a correct "stale" would be rejected.
+- **G6 is deliberately narrow.** It recognizes two exact patterns: a diff that does nothing but add parameters with defaults, and a fix that only inserts a new optional parameter into the docs. A fix worded differently ("You can also pass `headers`") gets through. It also can't tell when docs list a function's exact parameters ("takes exactly one argument"); there, a correct "stale" would be rejected.
 - **G5 only sees explicit values.** It doesn't catch "five" vs. "5". A correct fix can fail if the diff implies a value without stating it (e.g. `.get()` returning `None` implicitly).
 - **Small local models are slow and inconsistent:** 20–80 s per run on 8 GB RAM, with variable results between runs.
 - Evaluated on 8 cases: 7 hand-made, 1 from a real PR-check run. Not yet on real-world commits.
