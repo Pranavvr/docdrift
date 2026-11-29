@@ -35,9 +35,11 @@ needs a documentation update. Report a finding for each section that describes b
 configuration, parameters or errors touched by the change; skip sections unrelated to it.
 
 For each finding:
-- verdict: "stale" if the change makes the section's statement wrong; "still_accurate" if the
-  section is related but still correct; "unsure" if the answer depends on something not visible
-  in the diff (for example runtime overrides, environment variables or other files).
+- verdict: "stale" only if the section now contradicts the code: someone who follows it exactly
+  would get a wrong result. "still_accurate" if the section is related but still correct, including
+  when it simply doesn't mention something new (an added optional parameter, function or setting
+  is not a contradiction). "unsure" if the answer depends on something not visible in the diff
+  (for example runtime overrides, environment variables or other files).
 - diff_evidence: one line copied exactly from the diff (keep its + or - prefix). It must come from
   the diff, never from the README.
 - doc_evidence: the exact sentence or phrase copied from the section, word for word, without the

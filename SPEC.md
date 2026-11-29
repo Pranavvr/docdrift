@@ -1,6 +1,6 @@
 # DocDrift — Specification
 
-**Version:** 1.5
+**Version:** 1.6
 **Target:** Local Python CLI, plus an optional GitHub pull-request check (§10)
 
 *1.3: section selection now uses a token budget instead of a fixed section count (Step 2), and the model's context size is set explicitly (Step 3). A fixed "top 5" dropped sections that would have fit, and Ollama's small default context silently truncates long prompts.*
@@ -8,6 +8,8 @@
 *1.4: G4 also rejects a suggestion identical to `doc_evidence` (a no-op fix passed every check in a gemma3:4b run of TC-07). Default model changed from `qwen3:8b` to `qwen3:4b`: the development machine has 8 GB RAM, where an 8B model doesn't run reliably, and a 4B model keeps the comparison with `gemma3:4b` like for like.*
 
 *1.5: adds an optional GitHub pull-request check (§10) that runs the unchanged CLI on a PR's diff against the README and relevant `docs/` pages and comments with verified findings. The CLI, workflow and guardrails are unchanged.*
+
+*1.6: `stale` now means the docs contradict the code (someone following them exactly would get a wrong result). Docs that are merely incomplete, such as not mentioning a new optional parameter, are `still_accurate`. A PR-check run flagged exactly that case, and it is the TC-02 failure mode; the guardrails can't catch it because the evidence is real.*
 
 ## 1. Problem
 
@@ -113,6 +115,9 @@ The model returns a list of findings:
     }
 
 - `verdict`: `stale` · `still_accurate` · `unsure`
+  - `stale`: the section now contradicts the code; someone following it exactly would get a wrong result.
+  - `still_accurate`: related to the change but still correct, including when it doesn't mention something new (an added optional parameter, function or setting).
+  - `unsure`: the answer depends on something not visible in the diff.
 - `suggested_text`: optional, and only meaningful for `stale`. It **replaces `doc_evidence`** within the flagged section.
 
 Python adds:
