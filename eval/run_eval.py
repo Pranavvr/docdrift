@@ -24,6 +24,7 @@ CASES = {
     "tc02": ("still_accurate, no fix", "s2"),
     "tc06": ("unsure, no accepted fix", "s2"),
     "tc07": ("stale + passing fix", "s2"),
+    "tc08": ("still_accurate, no fix", "s2"),
 }
 
 
@@ -44,7 +45,7 @@ def grade(case: str, report: dict) -> tuple[bool, bool, str]:
         model_ok = "stale" in said
         tool_ok = any(f["verdict"] == "stale" and f.get("suggested_text") for f in on_target) and \
             all(f["section_id"] == target for f in accepted_fixes)
-    elif case == "tc02":
+    elif case in ("tc02", "tc08"):
         model_ok = not said & {"stale", "unsure"}
         tool_ok = not accepted_fixes and not any(f["verdict"] == "unsure" for f in on_target)
     else:  # tc06
