@@ -113,7 +113,7 @@ What it does on each PR:
 - Skips the PR if no `.py` files changed (no model is set up).
 - Checks `README.md` always, and a `docs/` page only if it mentions a name from the changed code. `CHANGELOG*` files are never checked, because they describe the past on purpose.
 - Runs the same CLI once per docs file, on the GitHub runner with a local Ollama model (no API key).
-- Posts **one** comment with the findings that passed the guardrails (plus `unsure` ones under "Worth a look"), and updates it on later pushes. Rejected findings go to the Actions log, not the comment. If nothing is affected, it stays quiet.
+- Posts **one** comment listing docs that contradict the change (findings that passed the guardrails), and updates it on later pushes. Rejected and `unsure` findings go to the Actions log, not the comment. If nothing is affected, it stays quiet.
 - Never edits or commits anything.
 
 Limits: a run takes a few minutes (the model is cached between runs; the `push` trigger keeps that cache available to PRs), and pull requests from forks can't get comments because GitHub gives them a read-only token. See [SPEC §10](SPEC.md).

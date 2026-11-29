@@ -11,7 +11,7 @@
 
 *1.6: `stale` now means the docs contradict the code (someone following them exactly would get a wrong result). Docs that are merely incomplete, such as not mentioning a new optional parameter, are `still_accurate`. A PR-check run flagged exactly that case, and it is the TC-02 failure mode; the guardrails can't catch it because the evidence is real.*
 
-*1.7: adds G6, which rejects `stale` findings when the diff provably keeps old calls working (TC-02: both models called it stale in every run despite the 1.6 prompt). Adds TC-08, the false alarm from a real PR-check run. The PR check now warms its model cache from the default branch.*
+*1.7: adds G6, which rejects `stale` findings when the diff provably keeps old calls working (TC-02: both models called it stale in every run despite the 1.6 prompt). Adds TC-08, the false alarm from a real PR-check run. The PR check now warms its model cache from the default branch, and its comment shows only verified `stale` findings: in a real run an `unsure` finding was noise (the model called the section unrelated and flagged it anyway), so `unsure` findings go to the run log.*
 
 ## 1. Problem
 
@@ -213,9 +213,8 @@ It calls the CLI (§3) once per docs file; it adds no analysis or validation log
 - If the PR changes no `.py` files, no model is set up or called.
 
 **PR comment:**
-- Shows only findings with `validation_status: passed`: stale findings with evidence and suggested
-  fix, and `unsure` findings as "worth a look". Rejected findings are written to the run log, not the
-  comment.
+- Shows only `stale` findings with `validation_status: passed`, with evidence and suggested fix.
+  Rejected and `unsure` findings are written to the run log, not the comment.
 - One comment per PR, identified by a hidden marker and updated on each push. When nothing is found,
   no comment is posted; if an earlier comment exists, it is updated to say nothing is affected now.
 - Model text is quoted, kept to one line, and `@` is neutralized so it can't mention users.

@@ -60,11 +60,10 @@ def test_comment_hides_rejected_findings():
     assert c is None  # rejected only: nothing verified, so no comment
 
 
-def test_comment_shows_unsure_as_worth_a_look_but_not_still_accurate():
-    c = pr_check.render_comment(result(finding("not_applicable", verdict="unsure", reason="Env var may override it."),
-                                       finding("not_applicable", verdict="still_accurate", reason="Fine as is.")),
-                                "m", False)
-    assert "Worth a look" in c and "Env var may override it." in c and "Fine as is." not in c
+def test_comment_leaves_out_unsure_and_still_accurate():
+    c = pr_check.render_comment(result(finding("not_applicable", verdict="unsure"),
+                                       finding("not_applicable", verdict="still_accurate")), "m", False)
+    assert c is None  # only mismatches go in the comment; unsure goes to the run log
 
 
 def test_comment_drops_leading_list_marker_from_quoted_docs():
