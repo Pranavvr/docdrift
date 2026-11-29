@@ -74,17 +74,24 @@ def safe(text: str) -> str:
     return " ".join((text or "").split()).replace("@", "@​")
 
 
+def quote(text: str) -> str:
+    """Docs text for the comment, without a leading list marker (it would nest a second bullet)."""
+    return re.sub(r"^[-*+]\s+", "", safe(text))
+
+
 def render_comment(results: list[dict], model: str, is_mock: bool) -> str | None:
-    """Markdown comment from per-file JSON reports. None when there is nothing verified to say."""
+    """Markdown comment from per-file JSON reports. None when there is nothing verified to say.
+
+    Shows stale findings that passed every guardrail, and unsure findings whose evidence checked out
+    (status not_applicable: they carry no fix to validate). Rejected findings never appear.
+    """
     stale, review = [], []
     for r in results:
         for f in r["report"]["findings"]:
-            if f["validation_status"] != "passed":
-                continue
             where = f"`{r['docs']}` → {r['headings'].get(f['section_id']) or f['section_id']}"
-            if f["verdict"] == "stale":
+            if f["verdict"] == "stale" and f["validation_status"] == "passed":
                 stale.append((where, f))
-            elif f["verdict"] == "unsure":
+            elif f["verdict"] == "unsure" and f["validation_status"] == "not_applicable":
                 review.append((where, f))
     if not stale and not review:
         return None
@@ -96,11 +103,11 @@ def render_comment(results: list[dict], model: str, is_mock: bool) -> str | None
         out += ["**[MOCK MODEL OUTPUT]** Findings come from a fixture file, not a real model.", ""]
     for where, f in stale:
         out += [f"**{where}**", "",
-                f"- **Docs say:** {safe(f['doc_evidence'])}",
+                f"- **Docs say:** {quote(f['doc_evidence'])}",
                 f"- **This PR:** `{safe(f['diff_evidence'])}`",
                 f"- **Why:** {safe(f['reason'])}"]
         if f.get("suggested_text"):
-            out += [f"- **Suggested fix:** {safe(f['suggested_text'])}"]
+            out += [f"- **Suggested fix:** {quote(f['suggested_text'])}"]
         out.append("")
     if review:
         out += ["**Worth a look** (the model wasn't sure):", ""]
@@ -146,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     for docs in analyze:
         print(f"check {docs} ...", flush=True)
         code, report, err = run_docdrift(args.diff, docs, extra)
-        if code != 0:
+        if code != 0 or report is None:
             print(f"error on {docs} (exit {code}): {err}", file=sys.stderr)
             if code == 3:
                 return 3  # backend down: fail the check visibly
