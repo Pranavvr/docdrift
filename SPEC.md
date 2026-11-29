@@ -1,6 +1,6 @@
 # DocDrift — Specification
 
-**Version:** 1.6
+**Version:** 1.7
 **Target:** Local Python CLI, plus an optional GitHub pull-request check (§10)
 
 *1.3: section selection now uses a token budget instead of a fixed section count (Step 2), and the model's context size is set explicitly (Step 3). A fixed "top 5" dropped sections that would have fit, and Ollama's small default context silently truncates long prompts.*
@@ -10,6 +10,8 @@
 *1.5: adds an optional GitHub pull-request check (§10) that runs the unchanged CLI on a PR's diff against the README and relevant `docs/` pages and comments with verified findings. The CLI, workflow and guardrails are unchanged.*
 
 *1.6: `stale` now means the docs contradict the code (someone following them exactly would get a wrong result). Docs that are merely incomplete, such as not mentioning a new optional parameter, are `still_accurate`. A PR-check run flagged exactly that case, and it is the TC-02 failure mode; the guardrails can't catch it because the evidence is real.*
+
+*1.7: adds G6, which rejects `stale` findings when the diff provably keeps old calls working (TC-02: both models called it stale in every run despite the 1.6 prompt). Adds TC-08, the false alarm from a real PR-check run. The PR check now warms its model cache from the default branch.*
 
 ## 1. Problem
 
@@ -89,7 +91,7 @@ If the output still can't be parsed, retry once with the parse error included. I
 If Ollama isn't running or the model isn't pulled, exit with code `3` and print setup instructions.
 
 ### Step 4 — Validate (Python)
-Apply guardrails G1–G5 (Section 6) to every finding. Only Python sets `validation_status`.
+Apply guardrails G1–G6 (Section 6) to every finding. Only Python sets `validation_status`.
 
 **Schema vs. guardrails:** the schema guarantees the output is well-formed (fields exist, verdict is one of three values). It cannot know what is in the diff or README, so it cannot tell whether the content is true. The guardrails check content against the real inputs.
 
@@ -141,6 +143,9 @@ Python adds:
 **G5 — No unsupported values.** Any number or identifier in `suggested_text` that isn't in `doc_evidence` must appear in an added (`+`) line of the diff. Identifiers are tokens in backticks, snake_case, or CamelCase. Otherwise reject the suggestion.
 *Example:* the diff adds `MAX_RETRIES = 5`; "retries 5 times" passes, "retries 10 times" is rejected.
 
+**G6 — Backward-compatible change.** If the diff only adds parameters with default values, existing calls behave exactly as before, so no documented behavior can have become wrong: reject any `stale` finding. "Only adds" is checked line by line: within each hunk the removed and added lines pair up one to one, in order, and each pair is either a one-line `def` whose new version appends parameters that all have defaults, or a line that becomes identical to the removed line once those parameters are replaced by their defaults. Anything else (extra or missing lines, multi-line signatures, a default that changes old behavior) means G6 doesn't apply and the finding is left to the other checks.
+*Example (TC-02):* `def greet(name)` → `def greet(name, punctuation="!")` and `f"Hello, {name}!"` → `f"Hello, {name}{punctuation}"`. With the default, the new line equals the old one, so a `stale` finding is rejected.
+
 A passing check confirms the evidence exists, not that the suggestion is semantically correct. Final judgment stays with a human.
 
 ## 7. Test Cases
@@ -167,6 +172,7 @@ Each case lives in `samples/tcNN/` with `change.diff` and `README.md`. Mock fixt
 | **TC-02** Still accurate | Function gains an optional parameter; README examples still valid | `still_accurate`; no fix |
 | **TC-06** Ambiguous | Config default changes, but runtime overrides may affect behavior | `unsure`; no accepted fix |
 | **TC-07** No name match | `timeout=None` → `timeout=30`; README says "requests wait as long as the server takes" (never mentions "timeout") | `stale`, with a fix that passes G5 |
+| **TC-08** Incomplete, not wrong | `get(url)` gains an optional `headers` argument; README says "Call `get(url)` to fetch a page" (from a real PR-check run) | `still_accurate`; no fix |
 
 The real model's results vary from run to run, so these are reported honestly rather than asserted as strict pass/fail.
 
@@ -214,5 +220,7 @@ It calls the CLI (§3) once per docs file; it adds no analysis or validation log
   no comment is posted; if an earlier comment exists, it is updated to say nothing is affected now.
 - Model text is quoted, kept to one line, and `@` is neutralized so it can't mention users.
 - Nothing is committed or edited: suggestions only.
+
+**Model cache:** the model is cached between runs. GitHub only shares caches from the default branch with pull requests, so the workflow also runs on pushes to the default branch; those runs only download and cache the model.
 
 **Exit codes:** as §3. Invalid diff → 1; model backend unavailable → 3 (the check fails visibly).
