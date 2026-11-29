@@ -10,11 +10,13 @@ pinned: false
 
 # DocDrift
 
+[![Tests](https://github.com/Pranavvr/docdrift/actions/workflows/tests.yml/badge.svg)](https://github.com/Pranavvr/docdrift/actions/workflows/tests.yml)
+
 A local command-line tool that takes a code diff and a README, flags README sections the change may have made inaccurate, shows the evidence, and suggests targeted fixes for a human to review.
 
-**Design principle:** the LLM interprets what a change *means*; Python decides what the LLM is allowed to conclude. Every model finding passes through five guardrails (G1–G5) that check its evidence against the real inputs before anything is shown as an accepted fix. The tool never modifies input files.
+**Design principle:** the LLM interprets what a change *means*; Python decides what the LLM is allowed to conclude. Every model finding passes through six guardrails (G1–G6) that check its evidence against the real inputs before anything is shown as an accepted fix. The tool never modifies input files.
 
-Full requirements: [`SPEC.md`](SPEC.md) (v1.5; changes from v1.2 are noted at the top with reasons).
+Full requirements: [`SPEC.md`](SPEC.md) (v1.7; changes from v1.2 are noted at the top with reasons).
 
 ## Live demo
 
@@ -51,7 +53,7 @@ No Ollama? `./demo.sh` still runs: it falls back to the labelled mock backend, a
 ```bash
 ./demo.sh                 # representative case, guardrail rejection, invalid input (~30 s)
 
-python3 -m pytest -q      # 65 deterministic tests, no model needed
+python3 -m pytest -q      # 73 deterministic tests, no model needed
 
 # Real model (default qwen3:4b)
 python3 main.py --diff samples/tc01/change.diff --docs samples/tc01/README.md
@@ -83,6 +85,8 @@ DocDrift can run on every pull request and comment when the change may have made
 name: DocDrift
 on:
   pull_request:
+  push:
+    branches: [main]   # keeps the model cached for PRs
 permissions:
   contents: read
   pull-requests: write
@@ -100,20 +104,25 @@ jobs:
         #   model: qwen3:4b
 ```
 
+**See it on real pull requests** in [`docdrift-demo`](https://github.com/Pranavvr/docdrift-demo/pulls), a small HTTP client:
+- [PR #1](https://github.com/Pranavvr/docdrift-demo/pull/1) raises the retry count from 3 to 5. DocDrift flags the README and `docs/configuration.md`, which still say 3, and suggests the fix for each.
+- [PR #2](https://github.com/Pranavvr/docdrift-demo/pull/2) adds an optional `headers` argument. The docs don't mention it but aren't wrong, so DocDrift stays quiet. (An earlier version flagged it; that false alarm is now test case TC-08.)
+- [PR #3](https://github.com/Pranavvr/docdrift-demo/pull/3) only edits docs. No `.py` file changed, so the model isn't run.
+
 What it does on each PR:
 - Skips the PR if no `.py` files changed (no model is set up).
 - Checks `README.md` always, and a `docs/` page only if it mentions a name from the changed code. `CHANGELOG*` files are never checked, because they describe the past on purpose.
 - Runs the same CLI once per docs file, on the GitHub runner with a local Ollama model (no API key).
-- Posts **one** comment with the findings that passed the guardrails, and updates it on later pushes. Rejected findings go to the Actions log, not the comment. If nothing is affected, it stays quiet.
+- Posts **one** comment with the findings that passed the guardrails (plus `unsure` ones under "Worth a look"), and updates it on later pushes. Rejected findings go to the Actions log, not the comment. If nothing is affected, it stays quiet.
 - Never edits or commits anything.
 
-Limits: a run takes a few minutes (the model is cached between runs), and pull requests from forks can't get comments because GitHub gives them a read-only token. See [SPEC §10](SPEC.md).
+Limits: a run takes a few minutes (the model is cached between runs; the `push` trigger keeps that cache available to PRs), and pull requests from forks can't get comments because GitHub gives them a read-only token. See [SPEC §10](SPEC.md).
 
 ## How it works
 
 ```
 change.diff ─► diff_parser ─┐
-                            ├─► prompt ─► ONE model call ─► guardrails G1–G5 ─► report
+                            ├─► prompt ─► ONE model call ─► guardrails G1–G6 ─► report
 README.md ──► sections ─────┘   (schema-forced JSON,           (Python only)
               (token budget)     retry once on bad output)
 ```
@@ -125,6 +134,7 @@ README.md ──► sections ─────┘   (schema-forced JSON,          
 | **G3** Fixed verdicts | its verdict isn't `stale` / `still_accurate` / `unsure`; `unsure` never carries a fix |
 | **G4** Contained edits | the quoted README text isn't unique in its section, or the fix is identical to it |
 | **G5** No unsupported values | the fix introduces a number or identifier that isn't in the original text or an added diff line |
+| **G6** Backward-compatible change | it says "stale", but the diff only adds parameters with defaults, so every existing call behaves as before |
 
 Passing the guardrails confirms the evidence exists, not that the fix is right. A human makes the final call.
 
@@ -141,6 +151,7 @@ Each case is in `samples/tcNN/` (`change.diff` + `README.md`). Mock fixtures are
 | TC-05 | mock cites section `s9`, which wasn't sent | rejected by G1 *(automated test)* |
 | TC-06 | log-level default changes; env var may override it | `unsure`, no accepted fix |
 | TC-07 | `timeout=None` → `30`; README says "requests wait as long as the server takes" (never says "timeout") | `stale`, fix passes G5 |
+| TC-08 | `get(url)` gains an optional `headers` argument (from a real PR-check run) | `still_accurate`, no fix |
 
 Example (TC-01, abbreviated):
 
@@ -176,7 +187,7 @@ Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` becaus
 
 ## Implemented, mocked, deferred
 
-**Implemented:** everything in SPEC v1.5. That covers diff validation, README sectioning, token-budget section selection with explicit context size, one model call with schema-forced JSON and one retry, guardrails G1–G5, Markdown/JSON reports, exit codes, the GitHub pull-request check, 65 tests and the evaluation runner.
+**Implemented:** everything in SPEC v1.7. That covers diff validation, README sectioning, token-budget section selection with explicit context size, one model call with schema-forced JSON and one retry, guardrails G1–G6, Markdown/JSON reports, exit codes, the GitHub pull-request check, 73 tests run in CI on every push, and the evaluation runner.
 
 **Mocked:** the model, in automated tests and as a demo fallback (`--backend mock`). Mock output is always labeled `[MOCK MODEL OUTPUT]`. All sample diffs and READMEs are **synthetic**.
 
@@ -189,9 +200,10 @@ Model notes: `qwen3:8b` (the original default) was replaced by `qwen3:4b` becaus
 
 - **Guardrails verify evidence, not meaning.** A fix can pass every check and still be wrong (TC-06).
 - **Token counts are estimated** (characters ÷ 3), not measured with the model's tokenizer. Only READMEs too large for one call fall back to keyword ranking, which can miss sections that describe behavior in different words. Those are listed as "not analyzed", not skipped silently.
+- **G6 is deliberately narrow.** It only recognizes a diff that does nothing but add parameters with defaults. Any other change in the same diff (a new line, an edited docstring) turns it off, and the model's judgment stands. It also can't tell when docs list a function's exact parameters ("takes exactly one argument"); there, a correct "stale" would be rejected.
 - **G5 only sees explicit values.** It doesn't catch "five" vs. "5". A correct fix can fail if the diff implies a value without stating it (e.g. `.get()` returning `None` implicitly).
 - **Small local models are slow and inconsistent:** 20–80 s per run on 8 GB RAM, with variable results between runs.
-- Evaluated on 7 hand-made cases, not real-world commits.
+- Evaluated on 8 cases: 7 hand-made, 1 from a real PR-check run. Not yet on real-world commits.
 
 ## Next steps
 
