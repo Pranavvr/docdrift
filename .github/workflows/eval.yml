@@ -1,0 +1,54 @@
+name: Eval
+
+# Real-model evaluation (SPEC §7). Slow, so it runs on demand rather than on every push.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Space-separated Ollama models
+        default: "qwen3:4b gemma3:4b"
+      runs:
+        description: Runs per case
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: eval-ollama-${{ inputs.models }}
+      - name: Start Ollama and pull the models
+        env:
+          OLLAMA_VERSION: "0.30.10"
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama 2>/dev/null || true
+          OLLAMA_MODELS="$HOME/.ollama/models" nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:11434/api/tags >/dev/null && break; sleep 1; done
+          for m in ${{ inputs.models }}; do
+            for i in 1 2 3; do
+              ollama pull "$m" && break
+              [ "$i" = 3 ] && exit 1
+              sleep 10
+            done
+          done
+      - name: Run the evaluation
+        run: python eval/run_eval.py --models ${{ inputs.models }} --runs ${{ inputs.runs }}
+      - name: Show the results table
+        if: always()
+        run: cat eval/results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: eval/results/
