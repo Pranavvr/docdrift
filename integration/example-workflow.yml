@@ -3,6 +3,8 @@ name: DocDrift
 
 on:
   pull_request:
+  push:
+    branches: [main]   # keeps the model cached for PRs (use your default branch)
 
 permissions:
   contents: read
