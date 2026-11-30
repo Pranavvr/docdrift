@@ -12,15 +12,67 @@ pinned: false
 
 [![Tests](https://github.com/Pranavvr/docdrift/actions/workflows/tests.yml/badge.svg)](https://github.com/Pranavvr/docdrift/actions/workflows/tests.yml)
 
-A local command-line tool that takes a code diff and a README, flags README sections the change may have made inaccurate, shows the evidence, and suggests targeted fixes for a human to review.
+**Flags documentation that a pull request just made wrong.** When a PR changes Python code, DocDrift reads the diff and your docs. If a section now contradicts the code, it comments on the PR with the evidence and a suggested fix. It runs on your own GitHub runner with a local model: no API key, and your code never leaves GitHub.
+
+**See it live:** [this pull request](https://github.com/Pranavvr/docdrift-demo/pull/1) raises a retry count from 3 to 5. DocDrift commented:
+
+> **📄 DocDrift: 2 documentation sections may be outdated**
+>
+> **`README.md` → Retries**
+> - **Docs say:** The client retries 3 times, waiting 2 seconds between attempts.
+> - **This PR:** `+MAX_RETRIES = 5`
+> - **Suggested fix:** The client retries 5 times, waiting 2 seconds between attempts.
+>
+> *(and the same for `docs/configuration.md`)*
+
+## Add it to your repository
+
+1. Create `.github/workflows/docdrift.yml` in your repository with the workflow below (also in [`integration/example-workflow.yml`](integration/example-workflow.yml)).
+2. Commit it to your default branch. The first run downloads the model (about 2.5 GB) and caches it for later pull requests.
+3. Open a pull request that changes Python code. If any docs now contradict it, DocDrift comments on the PR. If nothing is affected, it stays quiet.
+
+```yaml
+name: DocDrift
+on:
+  pull_request:
+  push:
+    branches: [main]   # your default branch; keeps the model cached for PRs
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  docdrift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed to diff the PR against its base
+      - uses: Pranavvr/docdrift@v1
+        # with:
+        #   docs: "README.md docs/**/*.md"   # files or globs to check
+        #   model: qwen3:4b
+```
+
+Good to know:
+- Only changes to `.py` files are checked. Pull requests that change no Python code are skipped without running the model.
+- A run takes a few minutes per docs file on GitHub's standard runners. On private repositories that counts toward your Actions minutes.
+- Pull requests from forks get no comment, because GitHub gives them a read-only token.
+- If your organization restricts third-party actions, an admin needs to allow `Pranavvr/docdrift`.
+
+More detail in [GitHub pull-request check](#github-pull-request-check) below.
+
+## How it works, in short
+
+At its core DocDrift is a command-line tool: it takes a code diff and a README, flags README sections the change may have made inaccurate, shows the evidence, and suggests targeted fixes for a human to review. The pull-request check runs this same tool.
 
 **Design principle:** the LLM interprets what a change *means*; Python decides what the LLM is allowed to conclude. Every model finding passes through six guardrails (G1–G6) that check its evidence against the real inputs before anything is shown as an accepted fix. The tool never modifies input files.
 
 Full requirements: [`SPEC.md`](SPEC.md) (v1.7; changes from v1.2 are noted at the top with reasons).
 
-## Live demo
+## Try the CLI in the browser
 
-**[Try it in the browser](https://huggingface.co/spaces/pranavraghavrao/docdrift)** (Hugging Face Space). It runs this same CLI behind a small web page in `demo_app/` and shows its report. Pick a sample case or paste your own diff and README.
+**[Hugging Face Space](https://huggingface.co/spaces/pranavraghavrao/docdrift)**. It runs this same CLI behind a small web page in `demo_app/` and shows its report. Pick a sample case or paste your own diff and README.
 
 - Real-model runs use qwen3:4b on Hugging Face's free CPU and take about 2 minutes (TC-01: 106 s). Locally on an Apple M2 they take 20–45 s.
 - The model downloads when the Space starts, so for 1–2 minutes after a restart the page shows it as loading. Mock runs work right away.
@@ -79,30 +131,7 @@ Exit codes: `0` report produced · `1` invalid input file (model not called) · 
 
 ## GitHub pull-request check
 
-DocDrift can run on every pull request and comment when the change may have made the docs outdated. Add this file to your repository as `.github/workflows/docdrift.yml` (also in [`integration/example-workflow.yml`](integration/example-workflow.yml)):
-
-```yaml
-name: DocDrift
-on:
-  pull_request:
-  push:
-    branches: [main]   # keeps the model cached for PRs
-permissions:
-  contents: read
-  pull-requests: write
-jobs:
-  docdrift:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # needed to diff the PR against its base
-      - uses: Pranavvr/docdrift@main
-        # with:
-        #   docs: "README.md docs/**/*.md"   # files or globs to check
-        #   model: qwen3:4b
-```
+DocDrift can run on every pull request and comment when the change may have made the docs outdated. Setup is one workflow file: see [Add it to your repository](#add-it-to-your-repository).
 
 **See it on real pull requests** in [`docdrift-demo`](https://github.com/Pranavvr/docdrift-demo/pulls), a small HTTP client:
 - [PR #1](https://github.com/Pranavvr/docdrift-demo/pull/1) raises the retry count from 3 to 5. DocDrift flags the README and `docs/configuration.md`, which still say 3, and suggests the fix for each.
